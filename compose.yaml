@@ -1,0 +1,54 @@
+services:
+  shop-mcp:
+    build:
+      context: .
+      target: app
+    ports:
+      # only this Mac : Mac port : container port
+      - "127.0.0.1:8002:8000"
+    environment:
+      PGHOST: db
+      # the limited database user, created by the setup step below
+      PGUSER: shop_app
+      PGPASSWORD: ${SHOP_DB_PASSWORD:?set SHOP_DB_PASSWORD in .env}
+      PGDATABASE: store
+
+  # One-time setup, as the database administrator:
+  #   docker compose run --rm --build setup
+  # Creates the shop's tables and the limited user, and adds sample customers.
+  setup:
+    profiles: [setup]
+    build:
+      context: .
+      target: app
+    command: ["python", "db_setup.py"]
+    environment:
+      PGHOST: db
+      PGDATABASE: store
+      ADMIN_PGUSER: store
+      ADMIN_PGPASSWORD: ${DB_ADMIN_PASSWORD:?set DB_ADMIN_PASSWORD in .env}
+      SHOP_DB_PASSWORD: ${SHOP_DB_PASSWORD:?set SHOP_DB_PASSWORD in .env}
+      ASHA_TOKEN: ${ASHA_TOKEN:?set ASHA_TOKEN in .env}
+      RAVI_TOKEN: ${RAVI_TOKEN:?set RAVI_TOKEN in .env}
+
+  # Runs only when you ask: docker compose run --rm --build tests
+  tests:
+    profiles: [test]
+    build:
+      context: .
+      target: test
+    environment:
+      PGHOST: db
+      PGUSER: shop_app
+      PGPASSWORD: ${SHOP_DB_PASSWORD:?set SHOP_DB_PASSWORD in .env}
+      # a separate database, so tests never touch real data
+      PGDATABASE: shop_test
+      ADMIN_PGUSER: store
+      ADMIN_PGPASSWORD: ${DB_ADMIN_PASSWORD:?set DB_ADMIN_PASSWORD in .env}
+      SHOP_DB_PASSWORD: ${SHOP_DB_PASSWORD}
+
+# Use the database that store-mcp already runs. Start store-mcp first.
+networks:
+  default:
+    name: store-mcp_default
+    external: true
